@@ -1,7 +1,7 @@
 /* Point d'entrée : enchaîne les écrans (titre, carte, niveau, résultats) et garde la progression. */
 import '@fontsource/press-start-2p';
 import './style.css';
-import { loadCharacters, loadNpcs } from './assets';
+import { loadCharacters, loadNpcs, pngFallback } from './assets';
 import { ALL_LEVELS, LEVEL_BY_ID, UNLOCKS } from './levels';
 import { Game, type Result } from './game/game';
 import { preloadLevel, preloadShowcase } from './game/preload';
@@ -20,6 +20,8 @@ import {
   showcaseScreen,
   titleScreen,
 } from './ui';
+
+pngFallback();
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const hud = document.getElementById('hud')!;
