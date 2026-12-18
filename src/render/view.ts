@@ -44,7 +44,7 @@ export class View {
     return { x: this.sx(x), y: this.sy(y) };
   }
 
-  /** Image lissée (sprites de la banque), centrée en (x, y), de w × h mètres, tournée de `angle`. */
+  /** Sprite de la banque (lissé s'il est réduit, net s'il est agrandi), centré en (x, y), de w × h mètres, tourné de `angle`. */
   pic(
     img: CanvasImageSource,
     x: number,
@@ -81,8 +81,11 @@ export class View {
     if (flip) ctx.scale(-1, 1);
     const W = w * this.cam.s;
     const H = h * this.cam.s;
-    ctx.imageSmoothingEnabled = smooth;
-    if (smooth) ctx.imageSmoothingQuality = 'high';
+    // sprite de la banque (vrai pixel art) : lissé seulement s'il est réduit, net au plus proche voisin s'il est agrandi
+    const shown = (src ? src[2] : (img as { width: number }).width) || W;
+    const t = ctx.getTransform();
+    ctx.imageSmoothingEnabled = smooth && (W / shown) * Math.hypot(t.a, t.b) < 1;
+    ctx.imageSmoothingQuality = 'high';
     if (src) ctx.drawImage(img, src[0], src[1], src[2], src[3], -W / 2, -H / 2, W, H);
     else ctx.drawImage(img, -W / 2, -H / 2, W, H);
     ctx.restore();

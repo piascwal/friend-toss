@@ -4,6 +4,38 @@ import { ENEMIES, type EnemyDef, type EnemyKind, type SpriteRef } from './sim/de
 
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 
+/* La banque range ses images en WebP sans perte (mêmes pixels, plus léger) : un nom en .png (code ou fiche)
+   est demandé d'abord en .webp, puis tel quel si la banque copiée est plus ancienne. */
+const webp = (path: string) => path.replace(/\.png$/, '.webp');
+
+/** Charge `path` dans `img` : en .webp d'abord, puis tel quel ; `failed` si aucun des deux n'existe. */
+function source(img: HTMLImageElement, path: string, failed: () => void): void {
+  const first = webp(path);
+  img.onerror =
+    first === path
+      ? failed
+      : () => {
+          img.onerror = failed;
+          img.src = BASE + path;
+        };
+  img.src = BASE + first;
+}
+
+/** Une balise <img> de la banque en .webp introuvable (banque plus ancienne) retombe sur le .png. */
+export function pngFallback(): void {
+  document.addEventListener(
+    'error',
+    (event) => {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement) || img.dataset.png || !img.src.endsWith('.webp')) return;
+      if (!img.src.includes('/assets/')) return;
+      img.dataset.png = '1';
+      img.src = img.src.replace(/\.webp$/, '.png');
+    },
+    true,
+  );
+}
+
 export type Pic = HTMLCanvasElement;
 
 interface Entry {
@@ -29,8 +61,7 @@ export function load(path: string): Promise<Pic | null> {
         entry.pic = trim(img);
         resolve(entry.pic);
       };
-      img.onerror = () => resolve(null);
-      img.src = BASE + path;
+      source(img, path, () => resolve(null));
     });
     cache.set(path, entry);
     e = entry;
@@ -171,7 +202,7 @@ function sheet(path: string): HTMLImageElement | null {
   let img = sheets.get(path);
   if (!img) {
     img = new Image();
-    img.src = BASE + path;
+    source(img, path, () => undefined);
     sheets.set(path, img);
   }
   return img.complete && img.naturalWidth ? img : null;
@@ -215,7 +246,7 @@ export function enemyStillPath(kind: EnemyKind, variant = 1): string {
 const sheetStills = new Map<string, string>();
 
 export function enemyStillUrl(kind: EnemyKind, variant = 1): string {
-  return sheetStills.get(`${kind}/${variant}`) ?? BASE + enemyStillPath(kind, variant);
+  return sheetStills.get(`${kind}/${variant}`) ?? BASE + webp(enemyStillPath(kind, variant));
 }
 
 /** Découpe la première image d'une planche d'animation (pour le HUD et le guide). */
@@ -223,8 +254,10 @@ async function cutStill(kind: EnemyKind, variant: number, npc: NpcFile) {
   const a = npc.variants[variant - 1]?.animation;
   if (!a) return;
   const img = new Image();
-  img.src = `${BASE}npcs/${npc.id}/${a.sheet}`;
-  await img.decode().catch(() => undefined);
+  await new Promise((done) => {
+    img.onload = done;
+    source(img, `npcs/${npc.id}/${a.sheet}`, () => done(null));
+  });
   if (!img.naturalWidth) return;
   const c = document.createElement('canvas');
   c.width = a.frameWidth;
@@ -244,8 +277,8 @@ export function preloadEnemy(kind: EnemyKind, variant: number): Promise<unknown>
     const path = `npcs/${def.npc}/${v.animation.sheet}`;
     sheets.set(path, img);
     return new Promise((r) => {
-      img.onload = img.onerror = r;
-      img.src = BASE + path;
+      img.onload = r;
+      source(img, path, () => r(null));
     });
   }
   return load(enemyStillPath(kind, variant));
@@ -254,6 +287,6 @@ export function preloadEnemy(kind: EnemyKind, variant: number): Promise<unknown>
 /* ------------------------------------------------------------ objets */
 
 export const spritePath = (s: SpriteRef) => `${s.dir}/${s.id}/${s.file}`;
-export const spriteUrl = (s: SpriteRef) => BASE + spritePath(s);
-export const propUrl = (id: string, file = 'image.png') => `${BASE}props/${id}/${file}`;
+export const spriteUrl = (s: SpriteRef) => BASE + webp(spritePath(s));
+export const propUrl = (id: string, file = 'image.png') => `${BASE}props/${id}/${webp(file)}`;
 export const propPic = (id: string, file = 'image.png') => pic(`props/${id}/${file}`);
