@@ -4,7 +4,7 @@ import { px, rng } from './pixels';
 import { THEMES } from './themes';
 
 /** Le ciel est dessiné à 1/SKY_DIV de la résolution de l'écran, puis agrandi. */
-export const SKY_DIV = 2;
+export const SKY_DIV = 1.5;
 /** Taille d'un « pixel de dessin » du ciel, en pixels du canevas réduit (garde les proportions). */
 const U = 3 / SKY_DIV;
 
@@ -121,6 +121,11 @@ function disc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
 }
 
 function cloud(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, col: string) {
+  // ombre douce sous le nuage, puis le nuage : il prend du volume
+  const shade = 'rgba(120,110,170,0.18)';
+  disc(ctx, x + s * 0.08, y + s * 0.14, s * 0.5, shade);
+  disc(ctx, x + s * 0.58, y, s * 0.6, shade);
+  disc(ctx, x + s * 1.05, y + s * 0.12, s * 0.45, shade);
   disc(ctx, x, y, s * 0.5, col);
   disc(ctx, x + s * 0.5, y - s * 0.15, s * 0.6, col);
   disc(ctx, x + s, y, s * 0.45, col);
@@ -201,17 +206,38 @@ function hills(
   }
 }
 
+/**
+ * Guirlandes du festival : un fil qui pend entre des poteaux lointains, avec des ampoules qui
+ * clignotent doucement. Deux rangées seulement, en haut du ciel, pour rester derrière le jeu.
+ */
 function lights(ctx: CanvasRenderingContext2D, w: number, horizon: number, time: number) {
   const cols = ['#ff3d7f', '#ffd23f', '#3dd6ff', '#7dff6b', '#c56bff'];
-  for (let s = 0; s < 3; s++) {
-    const y0 = horizon * (0.2 + s * 0.12);
-    // guirlandes atténuées : elles restent derrière le jeu
-    ctx.globalAlpha = 0.45;
-    for (let x = 0; x < w; x += Math.round(7 * U)) {
-      const sag = Math.sin(((x % (60 * U)) / (60 * U)) * Math.PI) * 6 * U;
-      const on = Math.sin(time * 3 + x * 0.3 + s) > -0.2;
-      px(ctx, x, Math.round(y0 + sag), on ? cols[((x / 7 + s) % cols.length) | 0]! : '#553355', 2, 2);
+  const span = Math.round(90 * U);
+  for (let s = 0; s < 2; s++) {
+    const y0 = horizon * (0.16 + s * 0.16);
+    const sag = 9 * U * (1 + s * 0.3);
+    const off = s * span * 0.5;
+    for (let x0 = -off; x0 < w; x0 += span) {
+      // le fil : un arc entre deux points d'attache
+      ctx.fillStyle = 'rgba(40,20,60,0.3)';
+      for (let x = 0; x <= span; x++) {
+        const k = x / span;
+        ctx.fillRect(Math.round(x0 + x), Math.round(y0 + 4 * sag * k * (1 - k)), 1, 1);
+      }
+      // les ampoules, accrochées au fil
+      for (let i = 1; i < 9; i++) {
+        const k = i / 9;
+        const bx = Math.round(x0 + k * span);
+        const by = Math.round(y0 + 4 * sag * k * (1 - k)) + 1;
+        const on = Math.sin(time * 2.2 + i * 1.7 + s) > -0.3;
+        const c = cols[(i + s * 2) % cols.length]!;
+        ctx.globalAlpha = on ? 0.12 : 0;
+        ctx.fillStyle = c;
+        ctx.fillRect(bx - 1.5 * U, by - U, 4 * U, 4 * U);
+        ctx.globalAlpha = on ? 0.5 : 0.2;
+        ctx.fillRect(bx - U / 2, by, 1.5 * U, 2 * U);
+        ctx.globalAlpha = 1;
+      }
     }
-    ctx.globalAlpha = 1;
   }
 }

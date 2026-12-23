@@ -1,5 +1,5 @@
 /* Le HUD d'une partie (HTML par-dessus le canevas) : relous restants, barre du boss, score et étoiles,
-   file des amis, rappel du pouvoir pendant le vol. */
+   l'ami prêt à partir (la file des suivants est au pied du canon), rappel du pouvoir pendant le vol. */
 import { enemyStillUrl, headUrl } from '../assets';
 import type { WorldDef } from '../levels';
 import { FRIEND_BY_ID } from '../sim/defs';
@@ -33,7 +33,7 @@ export class Hud {
           <div class="hud-boss" hidden><span></span><div class="bar"><i></i></div></div>
         </div>
         <div class="hud-right">
-          <div class="hud-score"><small>SCORE</small><b>0</b></div>
+          <div class="hud-score"><small>Score</small><b>0</b></div>
           <div class="hud-starbar" title="${s2} / ${s3}">
             <div class="fill"></div>
             <span class="mk" style="left:${(s2 / s3) * 100}%">★</span>
@@ -55,7 +55,8 @@ export class Hud {
       }
       const el = document.createElement('div');
       el.className = `enemy-icon${e.enemyDef?.boss ? ' boss' : ''}`;
-      el.style.backgroundImage = `url("${enemyStillUrl(e.enemy!, e.variant)}")`;
+      // une vraie image (et non un fond CSS) : elle retombe sur le .png si la banque n'a pas le .webp
+      el.innerHTML = `<img src="${enemyStillUrl(e.enemy!, e.variant)}" alt="">`;
       el.title = e.enemyDef!.label;
       icons.appendChild(el);
       this.icons.set(e.enemy!, { el, left: 1 });
@@ -116,16 +117,15 @@ export class Hud {
     const key = `${sim.queue.join(',')}|${sim.phase}`;
     if (key === this.queueKey) return;
     this.queueKey = key;
-    this.root.querySelector('.hud-queue')!.innerHTML = sim.queue
-      .map((id, i) => {
-        const f = FRIEND_BY_ID[id]!;
-        const cur = i === 0 && sim.phase === 'aim';
-        return `<div class="q-friend${cur ? ' current' : ''}" style="--fc:${f.color}" title="${f.name} — ${f.powerName} : ${f.desc}">
-          <img src="${headUrl(id)}" alt="">
-          ${cur ? `<div class="q-info"><b>${f.name}</b><span>${f.power === 'none' ? 'Sans pouvoir' : f.powerName}</span></div>` : ''}
-        </div>`;
-      })
-      .join('');
+    // seulement l'ami prêt à partir : les suivants attendent déjà au pied du canon
+    const id = sim.phase === 'aim' ? sim.queue[0] : undefined;
+    const f = id ? FRIEND_BY_ID[id] : undefined;
+    this.root.querySelector('.hud-queue')!.innerHTML = f
+      ? `<div class="q-friend current" style="--fc:${f.color}" title="${f.name} — ${f.powerName} : ${f.desc}">
+          <img src="${headUrl(f.id)}" alt="">
+          <div class="q-info"><b>${f.name}</b><span>${f.power === 'none' ? 'Sans pouvoir' : f.powerName}</span></div>
+        </div>`
+      : '';
   }
 
   /** Rappel du pouvoir pendant le vol. */

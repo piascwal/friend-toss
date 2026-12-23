@@ -1,6 +1,6 @@
 /* Textures dessinées par le jeu : TNT, fissures et givre, sol. (Les modules sont dans blocks.ts.) */
 import type { Theme } from '../sim/level';
-import { canvas, lighten, px, rng, TEX } from './pixels';
+import { canvas, lighten, px, rgb, rng, TEX } from './pixels';
 import { THEMES } from './themes';
 
 export function frost(ctx: CanvasRenderingContext2D, W: number, H: number, r: () => number) {
@@ -56,20 +56,67 @@ export function overlay(
 
 const groundCache = new Map<string, HTMLCanvasElement>();
 
-/** Motif du sol (tuile de 2 m) : bande du dessus + terre. */
+/** Pixels par mètre du sol : aussi fin que les modules, pour un décor de même niveau de détail. */
+export const GROUND_TEX = TEX * 2;
+
+/**
+ * Motif du sol (tuile de 2 m, raccord parfait) : terre en strates douces, cailloux avec leur reflet,
+ * radicelles ; pavés pour la ville. La bande d'herbe (neige, sable…) du dessus est dessinée à part.
+ */
 export function groundTile(theme: Theme): HTMLCanvasElement {
   const hit = groundCache.get(theme);
   if (hit) return hit;
   const t = THEMES[theme];
-  const S = TEX * 2;
+  const S = GROUND_TEX * 2;
   const { c, ctx } = canvas(S, S);
   const r = rng(theme.length * 99);
-  px(ctx, 0, 0, t.dirt, S, S);
-  for (let i = 0; i < S * S * 0.12; i++)
-    px(ctx, Math.floor(r() * S), Math.floor(r() * S), r() < 0.6 ? t.dirtDark : lighten(t.dirt, 18));
+  const base = rgb(t.dirt);
+  const dark = rgb(t.dirtDark);
+  const lite = rgb(lighten(t.dirt, 22));
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      // strates : bandes ondulées qui se raccordent d'une tuile à l'autre
+      const band = Math.sin(((y + Math.sin((x / S) * Math.PI * 2) * 3) / S) * Math.PI * 6);
+      const k = band * 0.18 + (r() - 0.5) * 0.16;
+      const col =
+        k > 0 ? base.map((v, i) => v + (lite[i]! - v) * k) : base.map((v, i) => v + (dark[i]! - v) * -k);
+      img.data.set([col[0]!, col[1]!, col[2]!, 255], (y * S + x) * 4);
+    }
+  ctx.putImageData(img, 0, 0);
   if (theme === 'ville') {
-    for (let x = 0; x < S; x += 8) px(ctx, x, 0, '#2f2f38', 1, S);
-    for (let y = 0; y < S; y += 8) px(ctx, 0, y, '#2f2f38', S, 1);
+    // pavés décalés d'une rangée à l'autre, joints sombres
+    const P = 16;
+    for (let y = 0; y < S; y += P) {
+      ctx.fillStyle = t.dirtDark;
+      ctx.fillRect(0, y, S, 2);
+      for (let x = (y / P) % 2 ? P : 0; x < S; x += P * 2) ctx.fillRect(x, y, 2, P);
+      ctx.fillStyle = lighten(t.dirt, 14);
+      ctx.fillRect(0, y + 2, S, 1);
+    }
+  } else {
+    // cailloux : petits ronds plus sombres, avec un point de lumière en haut à gauche
+    const pebble = `rgba(${dark.join(',')},0.75)`;
+    for (let i = 0; i < 18; i++) {
+      const x = Math.floor(r() * S);
+      const y = Math.floor(r() * S);
+      const s = 1 + Math.floor(r() * 3);
+      for (let dy = -s; dy <= s; dy++)
+        for (let dx = -s - 1; dx <= s + 1; dx++)
+          if ((dx / (s + 1)) ** 2 + (dy / s) ** 2 <= 1) px(ctx, (x + dx + S) % S, (y + dy + S) % S, pebble);
+      px(ctx, (x - 1 + S) % S, (y - Math.max(1, s - 1) + S) % S, lighten(t.dirt, 28));
+    }
+    // radicelles
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let i = 0; i < 6; i++) {
+      let x = Math.floor(r() * S);
+      let y = Math.floor(r() * S);
+      for (let k = 0; k < 10; k++) {
+        ctx.fillRect((x + S) % S, (y + S) % S, 1, 1);
+        x += r() < 0.5 ? 1 : -1;
+        y += 1;
+      }
+    }
   }
   groundCache.set(theme, c);
   return c;

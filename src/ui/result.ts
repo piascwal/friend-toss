@@ -24,7 +24,7 @@ export function resultScreen(
   const el = show(
     `<div class="card result ${r.won ? 'won' : 'lost'}${f ? ' two' : ''}">
       <div class="col">
-      <h2>${r.won ? 'BRAVO, NIVEAU REUSSI !' : 'RATE…'}</h2>
+      <h2>${r.won ? 'Bravo, niveau réussi !' : 'Raté…'}</h2>
       ${r.won ? `<div class="big-stars">${[0, 1, 2].map((i) => `<i class="st" data-i="${i}">★</i>`).join('')}</div>` : `<div class="laugh">${laughing}</div><p>Les relous rigolent encore. Retente ta chance !</p>`}
       <div class="res-score"><small>SCORE</small><b>0</b>${r.won && r.score >= best ? '<span class="record">NOUVEAU RECORD !</span>' : `<span>Record : ${Math.max(best, r.score).toLocaleString('fr-FR')}</span>`}</div>
       ${r.won ? `<p class="thr">★★ ${r.thresholds[0].toLocaleString('fr-FR')} · ★★★ ${r.thresholds[1].toLocaleString('fr-FR')}</p>` : ''}

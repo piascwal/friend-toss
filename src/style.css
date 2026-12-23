@@ -1,4 +1,5 @@
-/* Style pixel : police Press Start 2P, bordures en marches, couleurs franches. */
+/* Style pixel : deux polices (Press Start 2P pour le logo, les boutons et les chiffres ; Pixelify Sans,
+   plus lisible et accentuée, pour les textes), bordures en marches, couleurs franches. */
 :root {
   --ink: #1a1030;
   --paper: #fff8e7;
@@ -9,6 +10,7 @@
   --panel: #2b1d4f;
   --panel2: #3d2a6b;
   --px: 'Press Start 2P', monospace;
+  --txt: 'Pixelify Sans', system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -31,7 +33,10 @@ body {
   inset: 0;
   background: #1a1030;
   color: var(--paper);
-  font-family: var(--px);
+  font-family: var(--txt);
+  /* Pixelify Sans a de petites minuscules : à taille égale, on l'agrandit pour qu'elle se lise
+     aussi bien que la police pixel (les textes en --px remettent la valeur normale) */
+  font-size-adjust: 0.72;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -55,6 +60,7 @@ img {
 
 .pix-btn {
   font-family: var(--px);
+  font-size-adjust: none;
   font-size: 12px;
   color: var(--ink);
   background: var(--yellow);
@@ -146,7 +152,9 @@ img {
 }
 .card h2 {
   margin: 4px 0 14px;
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
   color: var(--yellow);
   text-shadow: 3px 3px 0 var(--ink);
 }
@@ -244,7 +252,19 @@ img {
 /* ------------------------------------------------------------ titre */
 
 .title-screen {
-  background: linear-gradient(#4fa8e8, #8fd0f4 55%, #d9f2ff 70%, #5fb84a 70%, #5fb84a 73%, #8a5a33 73%);
+  background: #8fd0f4;
+}
+/* le décor du camping, peint en direct (ui/backdrop.ts) */
+.title-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  z-index: 0;
+}
+.title > :not(.title-bg) {
+  z-index: 1;
 }
 .title {
   height: 100%;
@@ -259,6 +279,8 @@ img {
 }
 .logo {
   margin: 0;
+  font-family: var(--px);
+  font-size-adjust: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -336,7 +358,8 @@ img {
 .title-foot {
   pointer-events: none;
   position: absolute;
-  bottom: 14px;
+  /* le canon roule sur l'herbe (l'horizon du décor est à 80 % de la hauteur) */
+  bottom: calc(20% - 6px);
   left: env(safe-area-inset-left);
   right: env(safe-area-inset-right);
   display: flex;
@@ -349,6 +372,7 @@ img {
 }
 .t-thrower {
   height: 130px;
+  margin-left: 10px;
 }
 .title-tools {
   display: flex;
@@ -864,22 +888,34 @@ body:not(.playing) #hud {
   flex-wrap: wrap;
   justify-content: center;
   max-width: 340px;
+  /* un panneau sombre : les têtes se lisent sur n'importe quel ciel */
+  background: rgba(26, 16, 48, 0.72);
+  padding: 6px 4px 6px 8px;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 4px 0 3px rgba(0, 0, 0, 0.3);
 }
 .enemy-icon {
   width: 30px;
   height: 30px;
-  background-color: var(--paper);
-  background-size: 150% auto;
-  background-position: 50% 8%;
-  background-repeat: no-repeat;
-  box-shadow: 0 0 0 3px var(--ink);
+  background: linear-gradient(#f3e9ff, #c9b8ee);
+  box-shadow: 0 0 0 2px var(--ink);
   position: relative;
+}
+.enemy-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 6%;
+  display: block;
 }
 .enemy-icon::before {
   content: attr(data-n);
   position: absolute;
   right: -10px;
   bottom: -8px;
+  font-family: var(--px);
+  font-size-adjust: none;
   font-size: 9px;
   color: var(--paper);
   background: var(--ink);
@@ -892,7 +928,7 @@ body:not(.playing) #hud {
 .enemy-icon.boss {
   width: 40px;
   height: 40px;
-  background-color: var(--pink);
+  background: linear-gradient(#ff8ab3, var(--pink));
 }
 .enemy-icon.dead {
   filter: grayscale(1);
@@ -931,21 +967,29 @@ body:not(.playing) #hud {
 .hud-right {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  min-width: 150px;
+  align-items: stretch;
+  gap: 9px;
+  min-width: 160px;
+  /* carte de score : sur son propre fond, elle ne se mélange plus à la structure */
+  background: rgba(26, 16, 48, 0.78);
+  padding: 7px 12px 11px;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 4px 0 3px rgba(0, 0, 0, 0.3);
 }
 .hud-score {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
 }
 .hud-score small {
-  font-size: 8px;
-  color: #d8cff0;
-  text-shadow: 2px 2px 0 var(--ink);
+  font-size: 11px;
+  color: #c9bfe8;
 }
 .hud-score b {
+  font-family: var(--px);
+  font-size-adjust: none;
   font-size: 18px;
   color: var(--paper);
   text-shadow:
@@ -954,11 +998,10 @@ body:not(.playing) #hud {
 }
 .hud-starbar {
   position: relative;
-  width: 150px;
-  height: 12px;
-  background: rgba(26, 16, 48, 0.8);
-  box-shadow: 0 0 0 3px var(--ink);
-  margin-right: 6px;
+  height: 10px;
+  background: #120a24;
+  box-shadow: 0 0 0 2px var(--ink);
+  margin-right: 8px;
 }
 .hud-starbar .fill {
   height: 100%;
@@ -970,7 +1013,9 @@ body:not(.playing) #hud {
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  font-size: 18px;
+  font-size: 15px;
+  font-size-adjust: none;
+  line-height: 1;
   color: #6f6a80;
   text-shadow: 2px 2px 0 var(--ink);
 }
@@ -1016,23 +1061,29 @@ body:not(.playing) #hud {
   height: 54px;
   box-shadow:
     0 0 0 3px var(--ink),
-    0 0 0 6px var(--yellow),
+    0 0 0 6px var(--fc, var(--yellow)),
     0 0 0 9px var(--ink);
-  margin: 0 120px 6px 6px;
+  margin: 0 0 6px 6px;
 }
+/* étiquette de l'ami prêt : son nom et son pouvoir, sur un fond lisible */
 .q-info {
   position: absolute;
-  left: 64px;
-  bottom: 2px;
+  left: 62px;
+  bottom: 4px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
   white-space: nowrap;
-  font-size: 10px;
-  text-shadow: 2px 2px 0 var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  background: rgba(26, 16, 48, 0.78);
+  padding: 5px 10px 6px 12px;
+  box-shadow: 0 0 0 3px var(--ink);
 }
 .q-info span {
-  font-size: 8px;
+  font-size: 12px;
+  font-weight: 400;
   color: var(--yellow);
 }
 .hud-hint {
@@ -1040,7 +1091,7 @@ body:not(.playing) #hud {
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
-  font-size: 11px;
+  font-size: 15px;
   background: var(--paper);
   color: var(--ink);
   padding: 10px 14px;
@@ -1108,6 +1159,8 @@ body:not(.playing) #hud {
   color: #c9bfe8;
 }
 .res-score b {
+  font-family: var(--px);
+  font-size-adjust: none;
   font-size: 26px;
   text-shadow: 3px 3px 0 var(--ink);
 }
@@ -1340,10 +1393,8 @@ body:not(.playing) #hud {
     width: 120px;
   }
   .hud-right {
-    min-width: 110px;
-  }
-  .hud-starbar {
-    width: 110px;
+    min-width: 130px;
+    padding: 5px 9px 9px;
   }
   .hud-score b {
     font-size: 14px;
@@ -1352,15 +1403,12 @@ body:not(.playing) #hud {
     width: 24px;
     height: 24px;
   }
-  .q-friend.current {
-    margin-right: 118px;
-  }
   .q-info {
-    left: 52px;
-    font-size: 8px;
+    left: 48px;
+    font-size: 12px;
   }
   .q-info span {
-    font-size: 7px;
+    font-size: 10px;
   }
   .hud-right {
     gap: 10px;

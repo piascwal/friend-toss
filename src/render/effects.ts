@@ -29,7 +29,13 @@ interface FloatText {
   max: number;
   size: number;
   bubble?: boolean;
+  /** Points affichés (textes de score, qui se regroupent). */
+  pts?: number;
 }
+
+/** Police des textes en bulle (lisible) et des scores (chiffres pixel). */
+const BUBBLE_FONT = '"Pixelify Sans", sans-serif';
+const SCORE_FONT = '"Press Start 2P", monospace';
 
 export class Effects {
   private particles: Particle[] = [];
@@ -159,6 +165,33 @@ export class Effects {
 
   text(x: number, y: number, text: string, color = '#fff', size = 18, life = 1.1, bubble = false) {
     this.texts.push({ x, y, text, color, life, max: life, size, bubble });
+  }
+
+  /**
+   * Points gagnés : les scores qui tombent au même endroit au même moment se regroupent en un seul
+   * nombre qui grossit, au lieu d'un empilement de « 600 600 600 » illisible.
+   */
+  score(x: number, y: number, pts: number, color = '#fff') {
+    const near = this.texts.find(
+      (t) => t.pts !== undefined && t.max - t.life < 0.45 && Math.hypot(t.x - x, t.y - y) < 2.2,
+    );
+    const total = (near?.pts ?? 0) + pts;
+    const size = total >= 5000 ? 20 : total >= 1500 ? 16 : 13;
+    if (near) {
+      Object.assign(near, { pts: total, text: total.toLocaleString('fr-FR'), size, life: near.max });
+      if (pts >= 5000) near.color = color;
+      return;
+    }
+    this.texts.push({
+      x,
+      y,
+      text: total.toLocaleString('fr-FR'),
+      color,
+      life: 1.2,
+      max: 1.2,
+      size,
+      pts: total,
+    });
   }
 
   addShake(n: number) {
@@ -292,17 +325,10 @@ export class Effects {
       const y = v.sy(t.y);
       ctx.globalAlpha = Math.min(1, k * 3);
       const size = t.size * (k > 0.85 ? 1 + (k - 0.85) * 3 : 1);
-      ctx.font = `${Math.round(size)}px "Press Start 2P", monospace`;
       if (t.bubble) {
-        const w = ctx.measureText(t.text).width + 16;
-        const h = size + 14;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h));
-        ctx.fillRect(Math.round(x - 4), Math.round(y + h / 2), 8, 6);
-        ctx.fillStyle = '#1a1020';
-        ctx.fillRect(Math.round(x - w / 2), Math.round(y + h / 2), Math.round(w), 2);
-        ctx.fillText(t.text, Math.round(x), Math.round(y + 1));
+        bubble(ctx, v, t.text, x, y, Math.round(size * 1.25));
       } else {
+        ctx.font = `${Math.round(size)}px ${SCORE_FONT}`;
         ctx.fillStyle = '#1a1020';
         ctx.fillText(t.text, Math.round(x + 2), Math.round(y + 2));
         ctx.fillStyle = t.color;
@@ -312,4 +338,31 @@ export class Effects {
     }
     this.texts = this.texts.filter((t) => t.life > 0);
   }
+}
+
+/**
+ * Bulle de parole : coins arrondis, contour sombre, petite queue vers le bas. Toujours entière à
+ * l'écran (elle se décale vers l'intérieur plutôt que d'être coupée au bord).
+ */
+function bubble(ctx: CanvasRenderingContext2D, v: View, text: string, x: number, y: number, size: number) {
+  ctx.font = `700 ${size}px ${BUBBLE_FONT}`;
+  const w = Math.round(ctx.measureText(text).width + size * 1.2);
+  const h = Math.round(size * 1.7);
+  const bx = Math.round(Math.min(Math.max(x, w / 2 + 10), v.W - w / 2 - 10));
+  const tail = Math.min(Math.max(x, bx - w / 2 + 14), bx + w / 2 - 14);
+  const top = Math.round(y - h / 2);
+  ctx.beginPath();
+  ctx.roundRect(bx - w / 2, top, w, h, Math.round(h * 0.35));
+  ctx.moveTo(tail - 7, top + h - 1);
+  ctx.lineTo(tail, top + h + 9);
+  ctx.lineTo(tail + 7, top + h - 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#1a1020';
+  ctx.stroke();
+  // efface le trait entre la bulle et sa queue
+  ctx.fillRect(tail - 5, top + h - 3, 10, 4);
+  ctx.fillStyle = '#1a1020';
+  ctx.fillText(text, bx, top + h / 2 + 1);
 }

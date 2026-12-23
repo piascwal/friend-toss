@@ -53,7 +53,7 @@ export function playEvents(events: SimEvent[], t: FeedbackTarget) {
         t.killed(ev.ent);
         break;
       case 'score':
-        fx.text(ev.x, ev.y, `${ev.pts}`, ev.color ?? '#ffffff', ev.pts >= 5000 ? 20 : 13, 1.2);
+        fx.score(ev.x, ev.y, ev.pts, ev.color ?? '#ffffff');
         sfx.score();
         break;
       case 'explode':

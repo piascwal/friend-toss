@@ -1,8 +1,7 @@
 /* Le décor : ciel et lointains (petit canevas en gros pixels), sol en relief arrondi, plateformes. */
 import { rockOutline, terrainSurface, type LevelDef, type Theme } from '../sim/level';
-import { TEX } from './pixels';
 import { drawSky, SKY_DIV } from './sky';
-import { groundTile } from './textures';
+import { GROUND_TEX, groundTile } from './textures';
 import { THEMES } from './themes';
 import type { View } from './view';
 
@@ -174,7 +173,7 @@ export class Scenery {
   private pattern() {
     const v = this.view;
     const pat = v.ctx.createPattern(groundTile(this.theme), 'repeat')!;
-    const s = v.cam.s / TEX;
+    const s = v.cam.s / GROUND_TEX;
     pat.setTransform(new DOMMatrix([s, 0, 0, s, v.sx(0), v.sy(0)]));
     return pat;
   }
