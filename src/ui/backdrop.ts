@@ -1,7 +1,7 @@
-/* Décor vivant derrière l'écran titre : le ciel, les collines et le sol du camping, comme en jeu
-   (mêmes dessins), avec les nuages qui dérivent lentement. */
-import { drawSky, SKY_DIV } from '../render/sky';
-import { GROUND_TEX, groundTile } from '../render/textures';
+/* Décor vivant derrière l'écran titre : le paysage et le sol du camping, comme en jeu (mêmes dessins),
+   avec les nuages et les plans qui défilent lentement. */
+import { drawSky } from '../render/sky';
+import { SOIL_RES, soilTile } from '../render/textures';
 import { THEMES } from '../render/themes';
 
 /** Hauteur de l'horizon (part de l'écran) : le sol occupe le bas. */
@@ -13,34 +13,35 @@ export function animateBackdrop(cv: HTMLCanvasElement) {
   const t0 = performance.now();
   const frame = (now: number) => {
     if (!cv.isConnected) return;
-    const w = Math.ceil(cv.clientWidth / SKY_DIV);
-    const h = Math.ceil(cv.clientHeight / SKY_DIV);
-    if (cv.width !== w || cv.height !== h) {
-      cv.width = w;
-      cv.height = h;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = cv.clientWidth;
+    const H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr)) {
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
     }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const time = (now - t0) / 1000;
-    const horizon = Math.round(h * HORIZON);
-    drawSky(ctx, 'camping', w, h, time * 0.4, time, horizon);
-    paintGround(ctx, w, h, horizon);
+    const horizon = Math.round(H * HORIZON);
+    drawSky(ctx, 'camping', W, H, time * 8, 1, time, horizon);
+    paintGround(ctx, W, H, horizon);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
 
-/** Terre détaillée sous une épaisse bande d'herbe, comme le sol des niveaux. */
-function paintGround(ctx: CanvasRenderingContext2D, w: number, h: number, horizon: number) {
+/** Terre sous une épaisse bande d'herbe, comme le sol des niveaux. */
+function paintGround(ctx: CanvasRenderingContext2D, W: number, H: number, horizon: number) {
   const art = THEMES.camping;
-  const pat = ctx.createPattern(groundTile('camping'), 'repeat')!;
-  // une tuile de 2 m fait ~44 px de ce petit canevas : même grain qu'en jeu à l'écran
-  const k = 44 / (GROUND_TEX * 2);
+  const pat = ctx.createPattern(soilTile('camping'), 'repeat')!;
+  const k = 40 / SOIL_RES;
   pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, horizon]));
   ctx.fillStyle = pat;
-  ctx.fillRect(0, horizon, w, h - horizon);
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.fillRect(0, horizon + 4, w, 2);
+  ctx.fillRect(0, horizon, W, H - horizon);
+  ctx.fillStyle = 'rgba(20,10,5,0.5)';
+  ctx.fillRect(0, horizon + 8, W, 4);
   ctx.fillStyle = art.top;
-  ctx.fillRect(0, horizon - 3, w, 7);
+  ctx.fillRect(0, horizon - 6, W, 14);
   ctx.fillStyle = art.topLight;
-  ctx.fillRect(0, horizon - 3, w, 2);
+  ctx.fillRect(0, horizon - 6, W, 4);
 }

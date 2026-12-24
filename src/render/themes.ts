@@ -10,6 +10,8 @@ export interface ThemeArt {
   topLight: string;
   dirt: string;
   dirtDark: string;
+  /** Bordure du sol : herbe (avec brins), neige, sable ou trottoir. */
+  rim: 'grass' | 'snow' | 'sand' | 'road';
   /** Objets de décor (famille/fichier, hauteur en m). */
   decor: [string, string, number][];
   night?: boolean;
@@ -17,6 +19,7 @@ export interface ThemeArt {
 
 export const THEMES: Record<Theme, ThemeArt> = {
   camping: {
+    rim: 'grass',
     sky: ['#4fa8e8', '#8fd0f4', '#d9f2ff'],
     far: '#9cc9b0',
     mid: '#6fae78',
@@ -39,6 +42,7 @@ export const THEMES: Record<Theme, ThemeArt> = {
     ],
   },
   festival: {
+    rim: 'grass',
     sky: ['#3b2a78', '#c4589c', '#ffb36b'],
     far: '#5a3a86',
     mid: '#7a4a8c',
@@ -61,6 +65,7 @@ export const THEMES: Record<Theme, ThemeArt> = {
     ],
   },
   montagne: {
+    rim: 'snow',
     sky: ['#6fb6ee', '#b5dcf7', '#f2faff'],
     far: '#c9d8ea',
     mid: '#9fb3c8',
@@ -80,6 +85,7 @@ export const THEMES: Record<Theme, ThemeArt> = {
     ],
   },
   plage: {
+    rim: 'sand',
     sky: ['#38b4f0', '#8ad8fa', '#e2f8ff'],
     far: '#2a9fd8',
     mid: '#7fd3e8',
@@ -100,6 +106,7 @@ export const THEMES: Record<Theme, ThemeArt> = {
     ],
   },
   ville: {
+    rim: 'road',
     sky: ['#0f0c2e', '#2b1f5c', '#6a3f8f'],
     far: '#241d4a',
     mid: '#2f2660',

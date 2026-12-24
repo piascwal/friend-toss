@@ -1,42 +1,39 @@
-/* Modules de construction (bois, glace, pierre, métal) en pixel art détaillé : deux fois plus de pixels
-   que le reste du décor, coins bien arrondis, relief doux (lumière en haut à gauche), et la matière
-   dessinée pour de vrai : planches, veines et nœuds du bois ; pierres taillées et joints ; glace
-   translucide avec reflets et bulles ; plaques de métal brossé et rivets. */
+/* Modules de construction dessinés en style cartoon lisse : formes bien arrondies, contour épais de la
+   couleur du matériau, volume (lumière en haut, ombre en bas, liseré clair tout autour) et matière
+   lisible d'un coup d'œil : veines et nœuds du bois, facettes de la pierre, reflets de la glace,
+   métal brossé et boulons. Chaque image est peinte une fois, à haute résolution, puis réutilisée. */
 import { FRAME, type Mat, type Shape } from '../sim/defs';
-import { canvas, rgb, rng, TEX } from './pixels';
-import { cracks, frost } from './textures';
+import { rng } from './pixels';
 
-/** Pixels par mètre des modules (plus fins que le décor). */
-const BTEX = TEX * 2;
+/** Pixels par mètre des images de modules (lissées à l'affichage). */
+const RES = 72;
 
-type RGB = [number, number, number];
-
-interface Palette {
-  base: string;
+interface Look {
+  /** Clair (haut), base, sombre (bas), contour. */
   light: string;
+  base: string;
   dark: string;
   line: string;
-  /** Veines, joints, rayures. */
-  mark: string;
   alpha?: number;
 }
 
-const PALETTES: Partial<Record<Mat, Palette>> = {
-  wood: { base: '#c4843f', light: '#f3c47e', dark: '#7a4520', line: '#3a1d0a', mark: '#9a5d2a' },
-  ice: { base: '#9fe0f4', light: '#f4fdff', dark: '#4fa6cc', line: '#2a6f94', mark: '#d8f7ff', alpha: 0.86 },
-  stone: { base: '#a29d94', light: '#dcd7cd', dark: '#625e57', line: '#2c2925', mark: '#7a756d' },
-  metal: { base: '#95a1af', light: '#f0f4f9', dark: '#535d69', line: '#1e242b', mark: '#7c8794' },
+const LOOKS: Partial<Record<Mat, Look>> = {
+  wood: { light: '#f7c77e', base: '#d9913f', dark: '#a85f22', line: '#5a2d0c' },
+  ice: { light: '#e9fbff', base: '#9fe2f6', dark: '#5fb6dc', line: '#2b7fae', alpha: 0.82 },
+  stone: { light: '#dad6cf', base: '#a8a39b', dark: '#77726b', line: '#3d3934' },
+  metal: { light: '#f2f6fa', base: '#a9b5c2', dark: '#6b7786', line: '#2b333d' },
 };
-
-const mix = (a: RGB, b: RGB, t: number): RGB => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-/** Image d'un module de `w` × `h` mètres, usé selon `stage` (0 à 2), éventuellement gelé. */
+function surface(W: number, H: number) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(4, Math.round(W));
+  c.height = Math.max(4, Math.round(H));
+  return { c, ctx: c.getContext('2d')! };
+}
+
+/** Image d'un module de `w` × `h` mètres, abîmé selon `stage` (0 à 2), éventuellement gelé. */
 export function blockTexture(
   mat: Mat,
   w: number,
@@ -45,254 +42,322 @@ export function blockTexture(
   stage: number,
   frozen: boolean,
 ): HTMLCanvasElement {
-  const key = `${mat}|${w.toFixed(3)}|${h.toFixed(3)}|${shape}|${stage}|${frozen}`;
+  const key = `${mat}|${w.toFixed(2)}|${h.toFixed(2)}|${shape}|${stage}|${frozen}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const W = Math.max(6, Math.round(w * BTEX));
-  const H = Math.max(6, Math.round(h * BTEX));
-  const { c, ctx } = canvas(W, H);
-  const pal = PALETTES[mat] ?? PALETTES.wood!;
-  const inside = shapeTest(shape, W, H);
-  const r = rng(W * 31 + H * 17 + mat.length * 7 + shape.length);
-  const tone = materialTone(mat, shape, W, H, pal, r);
-  const light = rgb(pal.light);
-  const dark = rgb(pal.dark);
-  const line = mix(rgb(pal.line), rgb(pal.dark), 0.25);
-  const alpha = Math.round((pal.alpha ?? 1) * 255);
-  // largeur du relief : un biseau doux sur les bords
-  const B = Math.max(2, Math.min(7, Math.round(Math.min(W, H) * 0.2)));
-  const img = ctx.createImageData(W, H);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      if (!inside(x, y)) continue;
-      const o = (y * W + x) * 4;
-      if (!inside(x, y - 1) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x + 1, y)) {
-        img.data.set([line[0], line[1], line[2], 255], o);
-        continue;
-      }
-      let col = tone(x, y);
-      const dist = (dx: number, dy: number) => {
-        for (let k = 2; k <= B; k++) if (!inside(x + dx * k, y + dy * k)) return k - 1;
-        return B + 1;
-      };
-      const ramp = (d: number) => (d > B ? 0 : 1 - (d - 1) / B);
-      const lit = 0.42 * ramp(dist(0, -1)) + 0.22 * ramp(dist(-1, 0));
-      const shadow = 0.4 * ramp(dist(0, 1)) + 0.25 * ramp(dist(1, 0));
-      if (lit > shadow) col = mix(col, light, lit - shadow * 0.5);
-      else if (shadow > 0) col = mix(col, dark, shadow - lit * 0.5);
-      // grain très léger : la matière n'est jamais d'une seule couleur
-      const n = 1 + (r() - 0.5) * 0.07;
-      img.data.set([col[0] * n, col[1] * n, col[2] * n, alpha], o);
-    }
-  ctx.putImageData(img, 0, 0);
-  details(ctx, mat, shape, W, H, inside, r);
-  if (frozen) frost(ctx, W, H, r);
+  const W = Math.round(w * RES);
+  const H = Math.round(h * RES);
+  const { c, ctx } = surface(W, H);
+  const look = LOOKS[mat] ?? LOOKS.wood!;
+  const lw = Math.max(3, Math.min(7, Math.min(W, H) * 0.09));
+  const r = rng(Math.round(w * 977 + h * 131) + mat.length * 7 + shape.length);
+  const path = () => outline(ctx, shape, W, H, lw / 2);
+  ctx.save();
+  path();
+  ctx.clip('evenodd');
+  ctx.globalAlpha = look.alpha ?? 1;
+  // fond : dégradé du clair (haut) au sombre (bas)
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, look.light);
+  g.addColorStop(0.35, look.base);
+  g.addColorStop(1, look.dark);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  matter(ctx, mat, shape, W, H, look, r);
+  // volume : liseré clair tout autour, reflet en haut, ombre en bas
+  ctx.lineWidth = lw * 2.2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  path();
+  ctx.stroke();
+  const v = ctx.createLinearGradient(0, 0, 0, H);
+  v.addColorStop(0, 'rgba(255,255,255,0.35)');
+  v.addColorStop(0.18, 'rgba(255,255,255,0)');
+  v.addColorStop(0.75, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, W, H);
   if (stage > 0) cracks(ctx, W, H, stage, r);
-  if (frozen || stage > 0) clip(ctx, W, H, inside);
+  if (frozen) frost(ctx, W, H, r);
+  ctx.restore();
+  // contour épais, de la couleur sombre du matériau
+  ctx.lineWidth = lw;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = look.line;
+  path();
+  ctx.stroke();
   cache.set(key, c);
   return c;
 }
 
-/** Forme du module en pixels : rectangle aux coins bien arrondis, rond, triangle ou cadre creux. */
-function shapeTest(shape: Shape, W: number, H: number) {
-  const rad = Math.max(3, Math.round(Math.min(W, H) * 0.34));
-  const t = Math.max(3, Math.round(Math.min(W, H) * FRAME));
-  const rounded = (px: number, py: number, x0: number, y0: number, x1: number, y1: number, rr: number) => {
-    const cx = Math.min(Math.max(px, x0 + rr), x1 - rr);
-    const cy = Math.min(Math.max(py, y0 + rr), y1 - rr);
-    return (px - cx) ** 2 + (py - cy) ** 2 <= rr * rr;
-  };
-  return (x: number, y: number): boolean => {
-    if (x < 0 || y < 0 || x >= W || y >= H) return false;
-    const px = x + 0.5;
-    const py = y + 0.5;
-    if (shape === 'circle') return (px - W / 2) ** 2 / (W / 2) ** 2 + (py - H / 2) ** 2 / (H / 2) ** 2 <= 1;
-    if (shape === 'triangle') return Math.abs(px - W / 2) <= (py / H) * (W / 2) + 0.3;
-    if (shape === 'frame' && rounded(px, py, t, t, W - t, H - t, Math.max(1, rad - t))) return false;
-    return rounded(px, py, 0, 0, W, H, rad);
-  };
+/** Trace la forme (inset de `m` px) : rectangle très arrondi, rond, triangle arrondi ou cadre creux. */
+function outline(ctx: CanvasRenderingContext2D, shape: Shape, W: number, H: number, m: number) {
+  ctx.beginPath();
+  if (shape === 'circle') {
+    ctx.ellipse(W / 2, H / 2, W / 2 - m, H / 2 - m, 0, 0, Math.PI * 2);
+    return;
+  }
+  if (shape === 'triangle') {
+    const rr = Math.min(W, H) * 0.12;
+    ctx.moveTo(W / 2, m);
+    ctx.arcTo(W - m, H - m, m, H - m, rr);
+    ctx.arcTo(m, H - m, W / 2, m, rr);
+    ctx.arcTo(W / 2, m, W - m, H - m, rr);
+    ctx.closePath();
+    return;
+  }
+  const rad = Math.min(W, H) * 0.24;
+  ctx.roundRect(m, m, W - 2 * m, H - 2 * m, rad);
+  if (shape === 'frame') {
+    const t = Math.min(W, H) * FRAME;
+    ctx.roundRect(t, t, W - 2 * t, H - 2 * t, Math.max(2, rad - t));
+  }
 }
 
-/** Couleur de la matière en chaque pixel, avant le relief. */
-function materialTone(mat: Mat, shape: Shape, W: number, H: number, pal: Palette, r: () => number) {
-  const base = rgb(pal.base);
-  const mark = rgb(pal.mark);
-  const light = rgb(pal.light);
-  const dark = rgb(pal.dark);
-  if (mat === 'wood') {
-    if (shape === 'circle')
-      return (x: number, y: number): RGB => {
-        const d = Math.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2);
-        return Math.round(d + Math.sin(Math.atan2(y - H / 2, x - W / 2) * 5)) % 4 === 0 ? mark : base;
-      };
-    // planches dans le sens de la longueur, chacune de sa teinte, avec veines ondulées et nœuds
-    const vertical = H > W * 1.2;
-    const across = vertical ? W : H;
-    const planks = Math.max(1, Math.round(across / 13));
-    const plankW = across / planks;
-    const tints = Array.from({ length: planks }, () => (r() - 0.5) * 0.18);
-    const phase = Array.from({ length: planks }, () => r() * 10);
-    const knots = Array.from({ length: Math.floor((W * H) / 900) }, () => ({
-      x: r() * W,
-      y: r() * H,
-      s: 1.5 + r() * 2,
-    }));
-    return (x: number, y: number): RGB => {
-      const u = vertical ? y : x;
-      const v = vertical ? x : y;
-      const p = Math.min(planks - 1, Math.floor(v / plankW));
-      if (planks > 1 && p > 0 && Math.abs(v - p * plankW) < 0.6) return dark;
-      let col = mix(base, tints[p]! > 0 ? light : dark, Math.abs(tints[p]!));
-      const g = Math.sin(v * 1.25 + Math.sin(u * 0.07 + phase[p]!) * 2.2);
-      if (g > 0.82) col = mix(col, mark, 0.8);
-      else if (g < -0.9) col = mix(col, light, 0.25);
-      for (const k of knots) {
-        const d = Math.hypot((x - k.x) / 1.6, y - k.y);
-        if (d < k.s) return d < k.s * 0.5 ? dark : mix(col, mark, 0.9);
-      }
-      return col;
-    };
-  }
-  if (mat === 'stone') {
-    // pierres taillées en rangées décalées, chacune de sa teinte, joints de mortier
-    const rowH = Math.max(7, Math.min(14, Math.round(Math.min(W, H) * 0.5)));
-    const cache = new Map<string, number>();
-    const tint = (i: number, j: number) => {
-      const k = `${i},${j}`;
-      if (!cache.has(k)) cache.set(k, (r() - 0.5) * 0.3);
-      return cache.get(k)!;
-    };
-    const lenOf = (row: number) => 14 + ((row * 7) % 9);
-    return (x: number, y: number): RGB => {
-      if (shape !== 'box' && shape !== 'frame') {
-        const t = tint(Math.floor(x / 9), Math.floor(y / 9));
-        return r() < 0.1 ? mark : mix(base, t > 0 ? light : dark, Math.abs(t));
-      }
-      const row = Math.floor(y / rowH);
-      const len = lenOf(row);
-      const off = (row % 2) * (len / 2);
-      const col = Math.floor((x + off) / len);
-      if (y % rowH === 0 || Math.floor((x + off) % len) === 0) return mark;
-      const t = tint(row, col);
-      let c = mix(base, t > 0 ? light : dark, Math.abs(t));
-      if (r() < 0.06) c = mix(c, dark, 0.35);
-      return c;
-    };
-  }
-  if (mat === 'ice') {
-    // plus clair en haut, reflets en biais, quelques bulles
-    const bubbles = Array.from({ length: Math.floor((W * H) / 500) }, () => ({ x: r() * W, y: r() * H }));
-    return (x: number, y: number): RGB => {
-      let c = mix(base, light, Math.max(0, 0.35 - y / H) * 0.9);
-      const d = (x + y * 0.8) % 23;
-      if (d < 1.6) c = mix(c, light, 0.6);
-      else if (d > 11 && d < 12) c = mix(c, mark, 0.5);
-      for (const b of bubbles) if (Math.hypot(x - b.x, y - b.y) < 1.1) return light;
-      return c;
-    };
-  }
-  // métal brossé : rayures fines dans la longueur, bande claire en haut
-  const vertical = H > W * 1.2;
-  return (x: number, y: number): RGB => {
-    const v = vertical ? x : y;
-    const n = vertical ? W : H;
-    let c = mix(base, light, Math.max(0, 0.3 - v / n) * 1.2);
-    if ((vertical ? y : x) % 7 < 1 && r() < 0.5) c = mix(c, mark, 0.4);
-    if (v % 3 === 0) c = mix(c, mark, 0.25);
-    return c;
-  };
-}
-
-/** Détails posés par-dessus : clous du bois, plaque et rivets du métal, reflet de la glace. */
-function details(
+/** La matière, peinte dans la forme. */
+function matter(
   ctx: CanvasRenderingContext2D,
   mat: Mat,
   shape: Shape,
   W: number,
   H: number,
-  inside: (x: number, y: number) => boolean,
+  look: Look,
   r: () => number,
 ) {
-  const dot = (x: number, y: number, hi: string, lo: string, s = 2) => {
-    if (!inside(x - 1, y - 1) || !inside(x + s, y + s)) return;
-    ctx.fillStyle = lo;
-    ctx.fillRect(x, y, s, s);
-    ctx.fillStyle = hi;
-    ctx.fillRect(x, y, 1, 1);
-  };
-  const m = Math.max(4, Math.round(Math.min(W, H) * 0.3));
-  if (shape === 'box' && mat === 'wood') {
-    // clous aux deux bouts de chaque planche
-    const vertical = H > W * 1.2;
-    const across = vertical ? W : H;
-    const planks = Math.max(1, Math.round(across / 13));
-    for (let p = 0; p < planks; p++) {
-      const v = Math.round(((p + 0.5) * across) / planks) - 1;
-      if (vertical) {
-        dot(v, m, '#d9d2c7', '#3a3430');
-        dot(v, H - m - 2, '#d9d2c7', '#3a3430');
-      } else {
-        dot(m, v, '#d9d2c7', '#3a3430');
-        dot(W - m - 2, v, '#d9d2c7', '#3a3430');
+  const S = Math.min(W, H);
+  if (mat === 'wood') {
+    if (shape === 'circle') {
+      // bout de rondin : cernes concentriques
+      ctx.strokeStyle = 'rgba(122,62,18,0.45)';
+      ctx.lineWidth = Math.max(1.5, S * 0.025);
+      for (let k = 0.2; k < 0.95; k += 0.16) {
+        ctx.beginPath();
+        ctx.ellipse(
+          W / 2 + (r() - 0.5) * 3,
+          H / 2 + (r() - 0.5) * 3,
+          (W / 2) * k,
+          (H / 2) * k,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        ctx.stroke();
+      }
+      return;
+    }
+    // veines ondulées dans le sens de la longueur, et un ou deux nœuds
+    const vertical = H > W * 1.15;
+    const L = vertical ? H : W;
+    const n = Math.max(2, Math.round(S / 9));
+    ctx.lineWidth = Math.max(1.2, S * 0.03);
+    for (let i = 0; i < n; i++) {
+      const across = ((i + 0.5) / n) * S + (r() - 0.5) * 4;
+      const amp = S * (0.03 + r() * 0.05);
+      const ph = r() * 6;
+      ctx.strokeStyle = r() < 0.5 ? 'rgba(122,62,18,0.42)' : 'rgba(255,220,160,0.35)';
+      ctx.beginPath();
+      for (let u = 0; u <= L; u += 6) {
+        const a = across + Math.sin(u / (L * 0.18) + ph) * amp;
+        if (vertical) ctx.lineTo(a, u);
+        else ctx.lineTo(u, a);
+      }
+      ctx.stroke();
+    }
+    const knots = L > S * 2.5 ? 1 + Math.floor(r() * 2) : r() < 0.4 ? 1 : 0;
+    for (let k = 0; k < knots; k++) {
+      const u = L * (0.2 + r() * 0.6);
+      const a = S * (0.3 + r() * 0.4);
+      const [x, y] = vertical ? [a, u] : [u, a];
+      for (let ring = 3; ring >= 1; ring--) {
+        ctx.fillStyle = ring === 1 ? '#6e3a12' : `rgba(122,62,18,${0.18 * ring})`;
+        ctx.beginPath();
+        ctx.ellipse(
+          x,
+          y,
+          S * 0.05 * ring * (vertical ? 0.8 : 1.6),
+          S * 0.05 * ring * (vertical ? 1.6 : 0.8),
+          0,
+          0,
+          7,
+        );
+        ctx.fill();
       }
     }
+    return;
   }
-  if (shape === 'box' && mat === 'metal') {
-    // plaque en creux et rivets
-    const i = Math.max(3, Math.round(Math.min(W, H) * 0.18));
-    if (W > 2 * i + 4 && H > 2 * i + 4) {
-      ctx.fillStyle = 'rgba(30,36,43,0.35)';
-      ctx.fillRect(i, i, W - 2 * i, 1);
-      ctx.fillRect(i, i, 1, H - 2 * i);
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      ctx.fillRect(i, H - i, W - 2 * i, 1);
-      ctx.fillRect(W - i, i, 1, H - 2 * i + 1);
-    }
-    const step = 22;
-    const along = Math.max(W, H);
-    for (let a = m; a <= along - m - 2; a += step) {
-      if (W >= H) {
-        dot(a, Math.max(2, i - 2), '#ffffff', '#4a5360', 3);
-        dot(a, H - Math.max(2, i - 2) - 3, '#ffffff', '#4a5360', 3);
-      } else {
-        dot(Math.max(2, i - 2), a, '#ffffff', '#4a5360', 3);
-        dot(W - Math.max(2, i - 2) - 3, a, '#ffffff', '#4a5360', 3);
+  if (mat === 'stone') {
+    // facettes claires et sombres, éclats et piqûres
+    for (let i = 0; i < 6 + (W * H) / 4000; i++) {
+      const x = r() * W;
+      const y = r() * H;
+      const s = S * (0.18 + r() * 0.3);
+      ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(40,36,32,0.12)';
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + r() * 0.5;
+        ctx.lineTo(x + Math.cos(a) * s * (0.6 + r() * 0.4), y + Math.sin(a) * s * (0.6 + r() * 0.4));
       }
+      ctx.fill();
     }
+    ctx.fillStyle = 'rgba(40,36,32,0.25)';
+    for (let i = 0; i < (W * H) / 220; i++) ctx.fillRect(r() * W, r() * H, 1.6, 1.6);
+    return;
   }
   if (mat === 'ice') {
-    // reflet net en haut à gauche
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    const len = Math.min(W, H) * 0.6;
-    for (let k = 0; k < len; k++) if (inside(4 + k, 3) && inside(4 + k, 4)) ctx.fillRect(4 + k, 3, 1, 1);
-    for (let k = 0; k < len * 0.5; k++) if (inside(3, 5 + k)) ctx.fillRect(3, 5 + k, 1, 1);
+    // reflets en biais et petites bulles
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    for (const [k, t] of [
+      [0.22, 0.12],
+      [0.36, 0.05],
+    ] as const) {
+      const x0 = W * k;
+      ctx.beginPath();
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0 + S * t * 4, 0);
+      ctx.lineTo(x0 + S * t * 4 - H * 0.6, H);
+      ctx.lineTo(x0 - H * 0.6, H);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < (W * H) / 1800; i++) {
+      ctx.beginPath();
+      ctx.arc(r() * W, r() * H, 1.5 + r() * 2.5, 0, 7);
+      ctx.stroke();
+    }
+    return;
   }
-  if (mat === 'stone' && r() < 0.5) {
-    // une petite fêlure de surface
-    let x = Math.floor(W * (0.3 + r() * 0.4));
-    let y = Math.floor(H * 0.3);
-    ctx.fillStyle = 'rgba(40,36,32,0.45)';
-    for (let k = 0; k < Math.min(W, H) * 0.4; k++) {
-      if (inside(x, y)) ctx.fillRect(x, y, 1, 1);
-      x += r() < 0.5 ? 1 : 0;
-      y += 1;
+  // métal brossé : fines rayures, bande de reflet, boulons
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  const horiz = W >= H;
+  for (let i = 0; i < (horiz ? H : W); i += 3) {
+    if (horiz) ctx.fillRect(0, i, W, 1);
+    else ctx.fillRect(i, 0, 1, H);
+  }
+  const band = ctx.createLinearGradient(0, 0, 0, H);
+  band.addColorStop(0.15, 'rgba(255,255,255,0)');
+  band.addColorStop(0.28, 'rgba(255,255,255,0.45)');
+  band.addColorStop(0.4, 'rgba(255,255,255,0)');
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 0, W, H);
+  if (shape === 'box') {
+    const m = S * 0.22;
+    const bolts = Math.max(2, Math.round((horiz ? W : H) / (S * 1.6)));
+    for (let i = 0; i < bolts; i++) {
+      const u = m + ((horiz ? W : H) - 2 * m) * (bolts === 1 ? 0.5 : i / (bolts - 1));
+      for (const a of [m, S - m]) bolt(ctx, horiz ? u : a, horiz ? a : u, S * 0.07, look);
     }
   }
 }
 
-/** Garde la forme du module après fissures et givre. */
-function clip(
-  ctx: CanvasRenderingContext2D,
-  W: number,
-  H: number,
-  inside: (x: number, y: number) => boolean,
-) {
-  const { c: mask, ctx: mc } = canvas(W, H);
-  const md = mc.createImageData(W, H);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) if (inside(x, y)) md.data[(y * W + x) * 4 + 3] = 255;
-  mc.putImageData(md, 0, 0);
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(mask, 0, 0);
-  ctx.globalCompositeOperation = 'source-over';
+function bolt(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, look: Look) {
+  ctx.fillStyle = look.line;
+  ctx.beginPath();
+  ctx.arc(x, y, s, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = look.light;
+  ctx.beginPath();
+  ctx.arc(x - s * 0.25, y - s * 0.25, s * 0.55, 0, 7);
+  ctx.fill();
+}
+
+/** Fissures : traits brisés sombres, bordés d'un liseré clair. */
+function cracks(ctx: CanvasRenderingContext2D, W: number, H: number, stage: number, r: () => number) {
+  const n = stage === 1 ? 2 : 4;
+  ctx.lineJoin = 'round';
+  for (let k = 0; k < n; k++) {
+    const pts: [number, number][] = [];
+    let x = r() * W;
+    let y = r() < 0.5 ? 0 : H;
+    const steps = 4 + Math.floor(r() * 3) * stage;
+    for (let i = 0; i < steps; i++) {
+      pts.push([x, y]);
+      x += (r() - 0.5) * Math.min(W, H) * 0.6;
+      y += (y < H / 2 ? 1 : -1) * (H / steps) * (0.6 + r() * 0.8);
+    }
+    for (const [col, wdt, dy] of [
+      ['rgba(255,255,255,0.5)', 3, 1.5],
+      ['rgba(30,18,10,0.8)', 2.2, 0],
+    ] as const) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = wdt;
+      ctx.beginPath();
+      for (const [px, py] of pts) ctx.lineTo(px, py + dy);
+      ctx.stroke();
+    }
+  }
+}
+
+/** Givre : voile bleuté et éclats blancs. */
+function frost(ctx: CanvasRenderingContext2D, W: number, H: number, r: () => number) {
+  ctx.fillStyle = 'rgba(150,225,255,0.45)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let i = 0; i < (W * H) / 300; i++) {
+    const x = r() * W;
+    const y = r() * H;
+    ctx.fillRect(x - 2, y, 5, 1.2);
+    ctx.fillRect(x, y - 2, 1.2, 5);
+  }
+}
+
+/** Fissures et givre à poser sur l'image d'un objet de la banque. */
+export function wearOverlay(w: number, h: number, stage: number, frozen: boolean, seed: number) {
+  const key = `o|${w.toFixed(2)}|${h.toFixed(2)}|${stage}|${frozen}|${seed % 7}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const W = Math.round(w * RES);
+  const H = Math.round(h * RES);
+  const { c, ctx } = surface(W, H);
+  const r = rng(seed * 977 + W);
+  if (frozen) frost(ctx, W, H, r);
+  if (stage > 0) cracks(ctx, W, H, stage, r);
+  cache.set(key, c);
+  return c;
+}
+
+/** Caisse de TNT : bois rouge cerclé, grande étiquette « TNT » bien visible de loin. */
+export function tntTexture(stage: number): HTMLCanvasElement {
+  const key = `tnt|${stage}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const S = RES * 1.3;
+  const { c, ctx } = surface(S, S);
+  const lw = 5;
+  const r = rng(77);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(lw / 2, lw / 2, S - lw, S - lw, S * 0.16);
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, 0, 0, S);
+  g.addColorStop(0, '#ff6b52');
+  g.addColorStop(0.4, '#e0322a');
+  g.addColorStop(1, '#9e1712');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  // planches
+  ctx.fillStyle = 'rgba(90,10,8,0.45)';
+  for (let y = S / 4; y < S; y += S / 4) ctx.fillRect(0, y - 1.5, S, 3);
+  // étiquette
+  ctx.fillStyle = '#fff3d6';
+  ctx.strokeStyle = '#3a0a06';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(S * 0.12, S * 0.32, S * 0.76, S * 0.36, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#c8170f';
+  ctx.font = `${Math.round(S * 0.3)}px "Lilita One", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TNT', S / 2, S / 2 + 2);
+  if (stage > 0) cracks(ctx, S, S, stage, r);
+  ctx.restore();
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = '#3a0a06';
+  ctx.beginPath();
+  ctx.roundRect(lw / 2, lw / 2, S - lw, S - lw, S * 0.16);
+  ctx.stroke();
+  cache.set(key, c);
+  return c;
 }

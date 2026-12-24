@@ -33,9 +33,9 @@ interface FloatText {
   pts?: number;
 }
 
-/** Police des textes en bulle (lisible) et des scores (chiffres pixel). */
-const BUBBLE_FONT = '"Pixelify Sans", sans-serif';
-const SCORE_FONT = '"Press Start 2P", monospace';
+/** Police des bulles et des scores : ronde et grasse, façon jeu mobile. */
+const BUBBLE_FONT = '"Lilita One", sans-serif';
+const SCORE_FONT = '"Lilita One", sans-serif';
 
 export class Effects {
   private particles: Particle[] = [];
@@ -173,7 +173,7 @@ export class Effects {
    */
   score(x: number, y: number, pts: number, color = '#fff') {
     const near = this.texts.find(
-      (t) => t.pts !== undefined && t.max - t.life < 0.45 && Math.hypot(t.x - x, t.y - y) < 2.2,
+      (t) => t.pts !== undefined && t.max - t.life < 0.6 && Math.hypot(t.x - x, t.y - y) < 3.2,
     );
     const total = (near?.pts ?? 0) + pts;
     const size = total >= 5000 ? 20 : total >= 1500 ? 16 : 13;
@@ -232,26 +232,44 @@ export class Effects {
       const y = v.sy(p.y);
       const s = p.size * v.cam.s;
       switch (p.kind) {
-        case 'sq':
+        case 'sq': {
+          // éclat : petite plaque arrondie qui tourne, avec son contour sombre
+          ctx.globalAlpha = Math.min(1, k * 2);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(p.rot ?? 0);
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = 'rgba(30,15,10,0.6)';
+          ctx.lineWidth = Math.max(1, s * 0.15);
+          ctx.beginPath();
+          ctx.roundRect(-s * 0.6, -s * 0.35, s * 1.2, s * 0.7, s * 0.2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+          break;
+        }
+        case 'star': {
+          // étincelle à quatre branches
           ctx.fillStyle = p.color;
           ctx.globalAlpha = Math.min(1, k * 2);
-          ctx.fillRect(
-            Math.round(x - s / 2),
-            Math.round(y - s / 2),
-            Math.max(2, Math.round(s)),
-            Math.max(2, Math.round(s)),
-          );
+          ctx.beginPath();
+          ctx.moveTo(x, y - s / 2);
+          ctx.quadraticCurveTo(x, y, x + s / 2, y);
+          ctx.quadraticCurveTo(x, y, x, y + s / 2);
+          ctx.quadraticCurveTo(x, y, x - s / 2, y);
+          ctx.quadraticCurveTo(x, y, x, y - s / 2);
+          ctx.fill();
           break;
-        case 'star':
-          ctx.fillStyle = p.color;
-          ctx.globalAlpha = Math.min(1, k * 2);
-          ctx.fillRect(Math.round(x - s / 2), Math.round(y - 1), Math.round(s), 2);
-          ctx.fillRect(Math.round(x - 1), Math.round(y - s / 2), 2, Math.round(s));
-          break;
+        }
         case 'smoke': {
-          ctx.fillStyle = p.color;
+          // bouffée moelleuse : un disque plein, ombré en bas, qui gonfle et s'efface
           ctx.globalAlpha = k * 0.85;
           const r = s * (1.6 - k * 0.8);
+          ctx.fillStyle = 'rgba(120,110,130,0.35)';
+          ctx.beginPath();
+          ctx.arc(x, y + r * 0.18, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = p.color;
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.fill();
@@ -328,11 +346,14 @@ export class Effects {
       if (t.bubble) {
         bubble(ctx, v, t.text, x, y, Math.round(size * 1.25));
       } else {
-        ctx.font = `${Math.round(size)}px ${SCORE_FONT}`;
-        ctx.fillStyle = '#1a1020';
-        ctx.fillText(t.text, Math.round(x + 2), Math.round(y + 2));
+        // chiffres ronds et gras, contour épais : lisibles sur n'importe quel fond
+        ctx.font = `${Math.round(size * 1.45)}px ${SCORE_FONT}`;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(4, size * 0.38);
+        ctx.strokeStyle = '#1a1020';
+        ctx.strokeText(t.text, x, y);
         ctx.fillStyle = t.color;
-        ctx.fillText(t.text, Math.round(x), Math.round(y));
+        ctx.fillText(t.text, x, y);
       }
       ctx.globalAlpha = 1;
     }
@@ -345,7 +366,7 @@ export class Effects {
  * l'écran (elle se décale vers l'intérieur plutôt que d'être coupée au bord).
  */
 function bubble(ctx: CanvasRenderingContext2D, v: View, text: string, x: number, y: number, size: number) {
-  ctx.font = `700 ${size}px ${BUBBLE_FONT}`;
+  ctx.font = `${size}px ${BUBBLE_FONT}`;
   const w = Math.round(ctx.measureText(text).width + size * 1.2);
   const h = Math.round(size * 1.7);
   const bx = Math.round(Math.min(Math.max(x, w / 2 + 10), v.W - w / 2 - 10));

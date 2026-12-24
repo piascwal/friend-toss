@@ -58,6 +58,11 @@ export class View {
     this.draw(img, x, y, w, h, angle, flip, true, src);
   }
 
+  /** Image peinte par le jeu (modules, canon…), toujours lissée. */
+  art(img: CanvasImageSource, x: number, y: number, w: number, h: number, angle = 0) {
+    this.draw(img, x, y, w, h, angle, false, true, undefined, true);
+  }
+
   /** Image en gros pixels (textures dessinées par le jeu). */
   pixel(img: CanvasImageSource, x: number, y: number, w: number, h: number, angle = 0) {
     this.draw(img, x, y, w, h, angle, false, false);
@@ -73,6 +78,7 @@ export class View {
     flip: boolean,
     smooth: boolean,
     src?: [number, number, number, number],
+    always = false,
   ) {
     const ctx = this.ctx;
     ctx.save();
@@ -84,7 +90,7 @@ export class View {
     // sprite de la banque (vrai pixel art) : lissé seulement s'il est réduit, net au plus proche voisin s'il est agrandi
     const shown = (src ? src[2] : (img as { width: number }).width) || W;
     const t = ctx.getTransform();
-    ctx.imageSmoothingEnabled = smooth && (W / shown) * Math.hypot(t.a, t.b) < 1;
+    ctx.imageSmoothingEnabled = always || (smooth && (W / shown) * Math.hypot(t.a, t.b) < 1);
     ctx.imageSmoothingQuality = 'high';
     if (src) ctx.drawImage(img, src[0], src[1], src[2], src[3], -W / 2, -H / 2, W, H);
     else ctx.drawImage(img, -W / 2, -H / 2, W, H);

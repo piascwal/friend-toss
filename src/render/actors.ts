@@ -3,8 +3,7 @@
 import { enemyFrame, pic, pose, spritePath, type Mood } from '../assets';
 import type { Ent } from '../sim/entity';
 import type { Effects } from './effects';
-import { blockTexture } from './blocks';
-import { overlay, tntTexture } from './textures';
+import { blockTexture, tntTexture, wearOverlay } from './blocks';
 import type { View } from './view';
 
 /** Usure d'un objet : 0 intact, 1 fissuré, 2 très abîmé. */
@@ -26,18 +25,18 @@ export function drawBlock(v: View, fx: Effects, e: Ent, time: number) {
   }
   if (sp?.type === 'rocket' && e.fuse !== undefined) rocketFlames(fx, e);
   if (e.obj === 'tnt') {
-    v.pixel(tntTexture(wear(e)), p.x, p.y, e.w, e.h, a);
+    v.art(tntTexture(wear(e)), p.x, p.y, e.w, e.h, a);
     return;
   }
   if (!def.sprite) {
-    v.pixel(blockTexture(def.mat, e.w, e.h, def.shape, wear(e), !!e.frozen), p.x, p.y, e.w, e.h, a);
+    v.art(blockTexture(def.mat, e.w, e.h, def.shape, wear(e), !!e.frozen), p.x, p.y, e.w, e.h, a);
     return;
   }
   const img = pic(spritePath(def.sprite));
   if (img) v.pic(img, p.x, p.y, e.w * 1.04, e.h * 1.04, a);
   if (sp?.type === 'portal') portalGlow(v, p.x, p.y, e.h, time);
   const st = wear(e);
-  if (st || e.frozen) v.pixel(overlay(e.w, e.h, st, !!e.frozen, e.id), p.x, p.y, e.w, e.h, a);
+  if (st || e.frozen) v.art(wearOverlay(e.w, e.h, st, !!e.frozen, e.id), p.x, p.y, e.w, e.h, a);
   if (sp?.type === 'gold' && Math.random() < 0.04)
     fx.stars(p.x + (Math.random() - 0.5) * e.w, p.y + e.h * 0.4, 1, '#fff2a8');
 }
@@ -89,7 +88,7 @@ export function drawEnemy(v: View, e: Ent, time: number) {
   const jit = e.hurt > 0 ? (Math.random() - 0.5) * 0.1 : 0;
   const cy = p.y - e.h / 2 + h / 2 - (sheet ? e.h * 0.02 : 0);
   v.pic(f.img, p.x + jit, cy, w, h, a, false, [f.sx, f.sy, f.sw, f.sh]);
-  if (e.frozen) v.pixel(overlay(e.w, e.h, 0, true, e.id), p.x, p.y, e.w * 1.1, e.h * 1.05, a);
+  if (e.frozen) v.art(wearOverlay(e.w, e.h, 0, true, e.id), p.x, p.y, e.w * 1.1, e.h * 1.05, a);
   if (e.hp < e.maxHp || def.boss) lifeBar(v, p.x, p.y + e.h / 2 + 0.3, e.w, Math.max(0, e.hp / e.maxHp));
 }
 
@@ -214,17 +213,18 @@ function drawFireball(v: View, x: number, y: number, time: number) {
   ctx.fill();
 }
 
-/** Tracé pointillé d'un tir : points clairs cernés de sombre, lisibles sur tous les fonds. */
+/** Tracé pointillé d'un tir : ronds clairs cernés de sombre, lisibles sur tous les fonds. */
 export function drawTrail(v: View, trail: { x: number; y: number }[], color: string) {
   const ctx = v.ctx;
   for (let i = 0; i < trail.length; i += 4) {
     const p = trail[i]!;
-    const r = i % 8 === 0 ? 5 : 4;
-    const X = Math.round(v.sx(p.x) - r / 2);
-    const Y = Math.round(v.sy(p.y) - r / 2);
-    ctx.fillStyle = 'rgba(26,16,48,0.7)';
-    ctx.fillRect(X - 1, Y - 1, r + 2, r + 2);
+    const r = (i % 8 === 0 ? 3.6 : 2.6) * Math.min(1.4, Math.max(0.8, v.cam.s / 30));
+    ctx.beginPath();
+    ctx.arc(v.sx(p.x), v.sy(p.y), r, 0, Math.PI * 2);
     ctx.fillStyle = color;
-    ctx.fillRect(X, Y, r, r);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(26,16,48,0.55)';
+    ctx.stroke();
   }
 }

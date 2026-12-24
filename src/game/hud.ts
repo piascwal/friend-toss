@@ -7,6 +7,12 @@ import type { Ent } from '../sim/entity';
 import type { LevelDef } from '../sim/level';
 import type { Sim } from '../sim/sim';
 
+/** Icônes des boutons ronds (dessinées en SVG : nettes à toutes les tailles). */
+const ICON_PAUSE =
+  '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>';
+const ICON_RESTART =
+  '<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5H2l3.5-4.5L9 9H6.8A6 6 0 1 0 12 6z"/></svg>';
+
 export class Hud {
   /** Une icône par type de relou, avec le nombre restant. */
   private icons = new Map<string, { el: HTMLElement; left: number }>();
@@ -24,8 +30,8 @@ export class Hud {
     root.innerHTML = `
       <div class="hud-top">
         <div class="hud-left">
-          <button class="pix-btn icon" data-act="pause" title="Pause">II</button>
-          <button class="pix-btn icon" data-act="restart" title="Recommencer">↻</button>
+          <button class="hud-btn" data-act="pause" title="Pause" aria-label="Pause">${ICON_PAUSE}</button>
+          <button class="hud-btn" data-act="restart" title="Recommencer" aria-label="Recommencer">${ICON_RESTART}</button>
           <div class="hud-level"><span class="hud-world" style="--c:${world.color}">${world.name}</span><b>${level.id} · ${level.name}</b></div>
         </div>
         <div class="hud-center">
@@ -33,12 +39,9 @@ export class Hud {
           <div class="hud-boss" hidden><span></span><div class="bar"><i></i></div></div>
         </div>
         <div class="hud-right">
-          <div class="hud-score"><small>Score</small><b>0</b></div>
-          <div class="hud-starbar" title="${s2} / ${s3}">
-            <div class="fill"></div>
-            <span class="mk" style="left:${(s2 / s3) * 100}%">★</span>
-            <span class="mk" style="left:100%">★</span>
-          </div>
+          <div class="hud-score"><small>SCORE</small><b>0</b></div>
+          <div class="hud-stars" title="★★ ${s2} · ★★★ ${s3}"><i>★</i><i>★</i><i>★</i></div>
+          <div class="hud-starbar"><div class="fill"></div><span class="mk" style="left:${(s2 / s3) * 100}%"></span></div>
         </div>
       </div>
       <div class="hud-bottom">
@@ -100,9 +103,11 @@ export class Hud {
     this.root.querySelector('.hud-score b')!.textContent = sim.score.toLocaleString('fr-FR');
     this.root.querySelector<HTMLElement>('.hud-starbar .fill')!.style.width =
       `${Math.min(100, (sim.score / s3) * 100)}%`;
+    // 1re étoile : la victoire ; 2e et 3e : les seuils de score
+    const lit = [sim.enemiesLeft === 0, sim.score >= s2, sim.score >= s3];
     this.root
-      .querySelectorAll<HTMLElement>('.hud-starbar .mk')
-      .forEach((m, i) => m.classList.toggle('on', sim.score >= (i ? s3 : s2)));
+      .querySelectorAll<HTMLElement>('.hud-stars i')
+      .forEach((s, i) => s.classList.toggle('on', lit[i]!));
   }
 
   private updateBoss() {

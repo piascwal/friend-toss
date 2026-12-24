@@ -260,7 +260,6 @@ img {
   inset: 0;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
   z-index: 0;
 }
 .title > :not(.title-bg) {
@@ -834,11 +833,16 @@ img {
 
 /* ------------------------------------------------------------ HUD */
 
+/* Le HUD en jeu, façon jeu mobile : police ronde et grasse (Lilita One), chiffres cernés de sombre,
+   boutons ronds brillants, pastilles translucides. Rien d'encadré : le jeu reste au premier plan. */
 #hud {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 5;
+  font-family: 'Lilita One', sans-serif;
+  font-size-adjust: none;
+  --stroke: #1a1030;
 }
 body:not(.playing) #hud {
   display: none;
@@ -856,23 +860,49 @@ body:not(.playing) #hud {
   justify-content: space-between;
   align-items: flex-start;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 10px 14px;
 }
 .hud-left {
   display: flex;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
+}
+/* bouton rond brillant : dégradé, reflet, contour sombre, ombre portée */
+.hud-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid var(--stroke);
+  background: radial-gradient(circle at 35% 28%, #fff6c8 0 14%, #ffd23f 15% 55%, #e89b12 100%);
+  box-shadow:
+    inset 0 -4px 0 rgba(0, 0, 0, 0.18),
+    0 4px 0 var(--stroke),
+    0 6px 10px rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+.hud-btn:active {
+  transform: translateY(3px) scale(0.96);
+}
+.hud-btn svg {
+  width: 24px;
+  height: 24px;
+  fill: var(--stroke);
 }
 .hud-level {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 6px 0 0 10px;
-  font-size: 10px;
-  text-shadow: 2px 2px 0 var(--ink);
+  margin-left: 6px;
+  font-size: 15px;
+  color: #fff;
+  -webkit-text-stroke: 4px var(--stroke);
+  paint-order: stroke fill;
 }
 .hud-world {
-  font-size: 8px;
+  font-size: 11px;
   color: var(--c);
 }
 .hud-center {
@@ -882,151 +912,164 @@ body:not(.playing) #hud {
   gap: 8px;
   flex: 1;
 }
+/* relous restants : têtes rondes dans une pastille translucide */
 .hud-enemies {
   display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  justify-content: center;
-  max-width: 340px;
-  /* un panneau sombre : les têtes se lisent sur n'importe quel ciel */
-  background: rgba(26, 16, 48, 0.72);
-  padding: 6px 4px 6px 8px;
-  box-shadow:
-    0 0 0 3px var(--ink),
-    0 4px 0 3px rgba(0, 0, 0, 0.3);
+  gap: 12px;
+  align-items: center;
+  padding: 5px 16px 5px 8px;
+  border-radius: 999px;
+  background: rgba(20, 12, 40, 0.45);
+  backdrop-filter: blur(3px);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18);
 }
 .enemy-icon {
-  width: 30px;
-  height: 30px;
-  background: linear-gradient(#f3e9ff, #c9b8ee);
-  box-shadow: 0 0 0 2px var(--ink);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #ffffff, #cfc2f0);
+  box-shadow:
+    0 0 0 3px var(--stroke),
+    0 3px 0 3px rgba(0, 0, 0, 0.25);
   position: relative;
+  overflow: visible;
 }
 .enemy-icon img {
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   object-fit: cover;
-  object-position: 50% 6%;
+  object-position: 50% 4%;
   display: block;
 }
 .enemy-icon::before {
   content: attr(data-n);
   position: absolute;
-  right: -10px;
-  bottom: -8px;
-  font-family: var(--px);
-  font-size-adjust: none;
-  font-size: 9px;
-  color: var(--paper);
-  background: var(--ink);
-  padding: 2px 3px;
+  right: -12px;
+  bottom: -6px;
+  font-size: 15px;
+  color: #fff;
+  -webkit-text-stroke: 4px var(--stroke);
+  paint-order: stroke fill;
   z-index: 1;
 }
-.enemy-icon {
-  margin-right: 10px;
-}
 .enemy-icon.boss {
-  width: 40px;
-  height: 40px;
-  background: linear-gradient(#ff8ab3, var(--pink));
+  width: 44px;
+  height: 44px;
+  background: radial-gradient(circle at 40% 30%, #ffc2d6, var(--pink));
 }
 .enemy-icon.dead {
-  filter: grayscale(1);
-  opacity: 0.5;
+  filter: grayscale(1) brightness(0.8);
+  opacity: 0.55;
 }
 .enemy-icon.dead::after {
-  content: '✕';
+  content: '';
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--pink);
-  font-size: 20px;
-  text-shadow: 2px 2px 0 var(--ink);
+  left: 50%;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  background: var(--pink);
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--stroke);
 }
 .hud-boss {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 9px;
-  text-shadow: 2px 2px 0 var(--ink);
+  gap: 10px;
+  font-size: 16px;
+  color: #fff;
+  -webkit-text-stroke: 4px var(--stroke);
+  paint-order: stroke fill;
 }
 .hud-boss .bar {
-  width: 200px;
-  height: 12px;
-  background: var(--ink);
-  box-shadow: 0 0 0 3px var(--ink);
+  width: 220px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(20, 12, 40, 0.7);
+  box-shadow: 0 0 0 3px var(--stroke);
+  overflow: hidden;
 }
 .hud-boss .bar i {
   display: block;
   height: 100%;
-  background: linear-gradient(var(--pink) 0 50%, #c0215a 50%);
+  border-radius: 999px;
+  background: linear-gradient(#ff8ab0, #e0245e 60%, #a8123f);
   transition: width 0.3s;
 }
+/* score : gros chiffres blancs cernés, sans cadre */
 .hud-right {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 9px;
-  min-width: 160px;
-  /* carte de score : sur son propre fond, elle ne se mélange plus à la structure */
-  background: rgba(26, 16, 48, 0.78);
-  padding: 7px 12px 11px;
-  box-shadow:
-    0 0 0 3px var(--ink),
-    0 4px 0 3px rgba(0, 0, 0, 0.3);
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 150px;
 }
 .hud-score {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1;
 }
 .hud-score small {
-  font-size: 11px;
-  color: #c9bfe8;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #ffe9a0;
+  -webkit-text-stroke: 4px var(--stroke);
+  paint-order: stroke fill;
 }
 .hud-score b {
-  font-family: var(--px);
-  font-size-adjust: none;
-  font-size: 18px;
-  color: var(--paper);
-  text-shadow:
-    3px 3px 0 var(--ink),
-    -1px -1px 0 var(--ink);
+  font-weight: 400;
+  font-size: 38px;
+  color: #fff;
+  -webkit-text-stroke: 7px var(--stroke);
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+}
+.hud-stars {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+.hud-stars i {
+  font-style: normal;
+  font-size: 24px;
+  color: rgba(255, 255, 255, 0.35);
+  -webkit-text-stroke: 4px var(--stroke);
+  paint-order: stroke fill;
+}
+.hud-stars i.on {
+  color: #ffd23f;
+  animation: star-pop 0.35s;
+}
+@keyframes star-pop {
+  50% {
+    transform: scale(1.5);
+  }
 }
 .hud-starbar {
   position: relative;
-  height: 10px;
-  background: #120a24;
-  box-shadow: 0 0 0 2px var(--ink);
-  margin-right: 8px;
+  width: 96px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(20, 12, 40, 0.55);
+  box-shadow: 0 0 0 2px var(--stroke);
+  overflow: hidden;
 }
 .hud-starbar .fill {
   height: 100%;
   width: 0;
-  background: linear-gradient(var(--yellow) 0 50%, #e0a800 50%);
+  border-radius: 999px;
+  background: linear-gradient(#fff2a0, #ffc21f);
   transition: width 0.25s;
 }
 .hud-starbar .mk {
   position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 15px;
-  font-size-adjust: none;
-  line-height: 1;
-  color: #6f6a80;
-  text-shadow: 2px 2px 0 var(--ink);
-}
-.hud-starbar .mk.on {
-  color: var(--yellow);
-  animation: pop 0.3s;
-}
-@keyframes pop {
-  50% {
-    transform: translate(-50%, -50%) scale(1.6);
-  }
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--stroke);
 }
 .hud-bottom {
   position: absolute;
@@ -1035,78 +1078,65 @@ body:not(.playing) #hud {
   bottom: env(safe-area-inset-bottom);
   display: flex;
   align-items: flex-end;
-  gap: 16px;
-  padding: 10px;
+  padding: 12px 14px;
 }
-.hud-queue {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-}
-.q-friend {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  box-shadow: 0 0 0 3px var(--ink);
-  background: var(--panel2);
-}
-.q-friend img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
+/* l'ami prêt : pastille translucide, tête ronde à sa couleur, nom et pouvoir */
 .q-friend.current {
-  width: 54px;
-  height: 54px;
-  box-shadow:
-    0 0 0 3px var(--ink),
-    0 0 0 6px var(--fc, var(--yellow)),
-    0 0 0 9px var(--ink);
-  margin: 0 0 6px 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 16px 4px 4px;
+  border-radius: 999px;
+  background: rgba(20, 12, 40, 0.5);
+  backdrop-filter: blur(3px);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18);
 }
-/* étiquette de l'ami prêt : son nom et son pouvoir, sur un fond lisible */
+.q-friend.current img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 10%;
+  background: var(--fc);
+  box-shadow: 0 0 0 3px var(--stroke);
+}
 .q-info {
-  position: absolute;
-  left: 62px;
-  bottom: 4px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
   white-space: nowrap;
-  font-size: 15px;
-  font-weight: 700;
   line-height: 1.1;
-  background: rgba(26, 16, 48, 0.78);
-  padding: 5px 10px 6px 12px;
-  box-shadow: 0 0 0 3px var(--ink);
+  font-size: 17px;
+  color: #fff;
+  -webkit-text-stroke: 4px var(--stroke);
+  paint-order: stroke fill;
 }
 .q-info span {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--yellow);
+  font-size: 13px;
+  color: #ffd23f;
 }
 .hud-hint {
   position: absolute;
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
-  font-size: 15px;
-  background: var(--paper);
-  color: var(--ink);
-  padding: 10px 14px;
+  font-size: 17px;
+  color: var(--stroke);
+  background: #fff;
+  padding: 9px 18px 8px;
+  border-radius: 999px;
   box-shadow:
-    0 0 0 3px var(--ink),
-    0 5px 0 3px var(--ink);
-  animation: blink 0.8s steps(2) infinite;
+    0 0 0 3px var(--stroke),
+    0 5px 0 3px var(--stroke);
+  animation: hint-bob 0.9s ease-in-out infinite;
   white-space: nowrap;
 }
 .hud-hint b {
-  color: var(--pink);
+  color: #e0245e;
+  font-weight: 400;
 }
-@keyframes blink {
+@keyframes hint-bob {
   50% {
-    transform: translate(-50%, -3px);
+    transform: translate(-50%, -4px);
   }
 }
 
@@ -1376,42 +1406,33 @@ body:not(.playing) #hud {
   .hud-level {
     display: none;
   }
-  #hud .pix-btn.icon {
-    min-width: 34px;
-    padding: 7px 8px 5px;
-    font-size: 11px;
-  }
-  .q-friend {
-    width: 30px;
-    height: 30px;
-  }
-  .q-friend.current {
+  .hud-btn {
     width: 40px;
     height: 40px;
   }
-  .hud-boss .bar {
-    width: 120px;
-  }
-  .hud-right {
-    min-width: 130px;
-    padding: 5px 9px 9px;
+  .hud-btn svg {
+    width: 20px;
+    height: 20px;
   }
   .hud-score b {
-    font-size: 14px;
+    font-size: 30px;
+  }
+  .hud-stars i {
+    font-size: 20px;
   }
   .enemy-icon {
-    width: 24px;
-    height: 24px;
+    width: 30px;
+    height: 30px;
+  }
+  .hud-boss .bar {
+    width: 140px;
+  }
+  .q-friend.current img {
+    width: 36px;
+    height: 36px;
   }
   .q-info {
-    left: 48px;
-    font-size: 12px;
-  }
-  .q-info span {
-    font-size: 10px;
-  }
-  .hud-right {
-    gap: 10px;
+    font-size: 15px;
   }
 }
 

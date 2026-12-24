@@ -30,7 +30,7 @@ export function drawCannon(v: View, scene: CannonScene, time: number) {
   const dir = { x: Math.cos(a), y: Math.sin(a) };
   const back = scene.cannon.recoil * 0.6;
   const mouth = { x: CANNON.x + dir.x * (BARREL - back), y: CANNON.y + dir.y * (BARREL - back) };
-  drawCannonParts((img, x, y, w, h, angle) => v.pixel(img, CANNON.x + x, y, w, h, angle), a, back);
+  drawCannonParts((img, x, y, w, h, angle) => v.art(img, CANNON.x + x, y, w, h, angle), a, back);
   // la grosse tête de l'ami sort de la bouche du canon
   const L = scene.loaded;
   if (L && L.hop >= 1) {
