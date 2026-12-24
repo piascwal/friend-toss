@@ -1,8 +1,7 @@
 /* Point d'entrée : enchaîne les écrans (titre, carte, niveau, résultats) et garde la progression. */
-import '@fontsource/press-start-2p';
-import '@fontsource/pixelify-sans/400.css';
-import '@fontsource/pixelify-sans/700.css';
 import '@fontsource/lilita-one';
+import '@fontsource/nunito/700.css';
+import '@fontsource/nunito/800.css';
 import './style.css';
 import { loadCharacters, loadNpcs, pngFallback } from './assets';
 import { ALL_LEVELS, LEVEL_BY_ID, UNLOCKS } from './levels';
@@ -139,10 +138,8 @@ async function boot() {
   await Promise.all([
     loadCharacters(FRIENDS.map((f) => f.id)),
     loadNpcs(),
-    document.fonts?.load('16px "Press Start 2P"'),
-    document.fonts?.load('16px "Pixelify Sans"'),
-    document.fonts?.load('700 16px "Pixelify Sans"'),
     document.fonts?.load('16px "Lilita One"'),
+    document.fonts?.load('700 16px "Nunito"'),
   ]);
   titleScreen(() => {
     // geste du joueur : on peut passer en plein écran et bloquer le paysage

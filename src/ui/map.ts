@@ -2,6 +2,8 @@
 import { enemyStillUrl, headUrl, propUrl } from '../assets';
 import { ALL_LEVELS, UNLOCKS, WORLDS, type WorldDef } from '../levels';
 import { THEMES } from '../render/themes';
+import type { Theme } from '../sim/level';
+import { paintScene } from './backdrop';
 import { type Progress, isOpen, totalGold, totalStars, unlockedFriends } from '../save';
 import { ENEMIES, type EnemyDef, FRIENDS, FRIEND_BY_ID, MASCOT } from '../sim/defs';
 import { show, stars, muteLabel, bindMute, appButtons, bindAppButtons } from './common';
@@ -58,6 +60,10 @@ export function mapScreen(p: Progress, onLevel: (id: string) => void, onGuide: (
     el.querySelector<HTMLButtonElement>('[data-act=prev]')!.disabled = page === 0;
     el.querySelector<HTMLButtonElement>('[data-act=next]')!.disabled = page === WORLDS.length - 1;
   };
+  // le paysage peint de chaque monde (mêmes dessins qu'en jeu), sol à 85 % de la hauteur
+  el.querySelectorAll<HTMLCanvasElement>('.m-bg').forEach((cv) =>
+    paintScene(cv, cv.dataset.theme as Theme, 0.85),
+  );
   track.style.transition = 'none';
   go(page);
   requestAnimationFrame(() => (track.style.transition = ''));
@@ -133,9 +139,8 @@ function worldPanel(w: WorldDef, p: Progress, current: string): string {
     .join('');
   return `<section class="world${open ? '' : ' closed'}" style="--c:${w.color};--sky0:${art.sky[0]};--sky1:${art.sky[1]};--sky2:${art.sky[2]};--top:${art.top};--dirt:${art.dirt};--far:${art.far}">
     <div class="world-scene">
-      <div class="m-far"></div>
+      <canvas class="m-bg" data-theme="${w.theme}"></canvas>
       ${decor}
-      <div class="m-ground"></div>
       <div class="world-head">
         <span class="wnum">MONDE ${w.id}</span>
         <h2>${w.name}</h2>
